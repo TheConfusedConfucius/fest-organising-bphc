@@ -1,0 +1,29 @@
+{
+  "name": "fest-organising-app-bphc-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Fest Organising App (prot.) by ESM",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "fest",
+    "campus",
+    "bphc",
+    "fest-app",
+    "madhav"
+  ],
+  "author": "TheConfusedConfucius",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
