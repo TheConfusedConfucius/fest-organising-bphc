@@ -1,8 +1,8 @@
 class CheckIn {
-  constructor(id, personId, gateId, checkedInAt = new Date()) {
+  constructor(id, personId, guardId, checkedInAt = new Date()) {
     this.id = id;
     this.personId = personId;
-    this.gateId = gateId;
+    this.guardId = guardId;
     this.checkedInAt = checkedInAt;
   }
 }
