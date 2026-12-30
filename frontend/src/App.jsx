@@ -1,16 +1,35 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
+import { API_URL } from './config';
 
 function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    console.log('Would log in with:', { email, password });
-    // real fetch() call to the Express /login route goes here once it exists
+  async function handleSubmit(e) {
+  e.preventDefault();
+  try {
+    const res = await fetch(`${API_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.error || 'Login failed');
+      return;
+    }
+
+    console.log('Logged in:', data);
+    // real redirect + token storage goes here once AuthContext exists
+  } catch (err) {
+    console.error('Network error:', err);
+    alert('Could not reach server');
   }
+}
 
   return (
    <div className="min-h-screen flex items-center justify-center bg-gray-100">
