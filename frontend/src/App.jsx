@@ -1,9 +1,14 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { API_URL } from './config';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/AuthContext';
+import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
+
 
 function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -23,8 +28,8 @@ function Login() {
       return;
     }
 
-    console.log('Logged in:', data);
-    // real redirect + token storage goes here once AuthContext exists
+    login(data.token, data.user);
+    navigate('/dashboard');
   } catch (err) {
     console.error('Network error:', err);
     alert('Could not reach server');
@@ -76,12 +81,14 @@ function Dashboard() {
 function App() {
   return (
     <ThemeProvider>
+      <AuthProvider>
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/dashboard" element={<Dashboard />} />
       </Routes>
     </BrowserRouter>
+    </AuthProvider>
     </ThemeProvider>
   );
 }
