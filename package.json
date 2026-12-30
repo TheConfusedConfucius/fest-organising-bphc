@@ -1,0 +1,24 @@
+{
+  "name": "fest-organising-bphc",
+  "version": "1.0.0",
+  "description": "This app (a prototype as of now) can be used fro organising fests in campus.\r It has all kinds of roles and uses PERN stack.\r Made for induction to DADU BPHC.",
+  "main": "index.js",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheConfusedConfucius/fest-organising-bphc.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/TheConfusedConfucius/fest-organising-bphc/issues"
+  },
+  "homepage": "https://github.com/TheConfusedConfucius/fest-organising-bphc#readme"
+}

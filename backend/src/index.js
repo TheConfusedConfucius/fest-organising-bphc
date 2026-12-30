@@ -4,10 +4,15 @@ const pool = require('./db');
 const cors = require('cors');
 const authRoutes = require('./routes/auth');
 
+const bookableRoutes = require('./routes/bookables');
+const bookingRoutes = require('./routes/bookings');
+
 const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(authRoutes);
+app.use(bookableRoutes);
+app.use(bookingRoutes);
 
 const PORT = process.env.PORT || 5000;
 

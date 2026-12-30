@@ -1,7 +1,7 @@
 {
   "festName": "ATMoS 2067",
-  "primaryColor": "#1e3a8a",
-  "secondaryColor": "#fbbf24",
-  "logoUrl": "https://placehold.co/100x100?text=ATMoS",
-  "wallpaperUrl": "https://placehold.co/1920x1080/1e3a8a/fbbf24?text=ATMoS+Wallpaper"
+  "primaryColor": "#000000",
+  "secondaryColor": "#a2680d",
+  "logoUrl": "../wallpapers/Atmos1.png",
+  "wallpaperUrl": "../wallpapers/Atmos2.png"
 }
