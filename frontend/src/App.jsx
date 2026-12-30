@@ -158,15 +158,62 @@ function BookingList() {
   );
 }
 
+function EventsList() {
+  const { token } = useAuth();
+  const [events, setEvents] = useState([]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/events`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then(setEvents);
+  }, [token]);
+
+  if (events.length === 0) {
+    return <p className="text-gray-500">No events upcoming</p>;
+  }
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {events.map((e) => (
+        <li key={e.id} className="border rounded p-3">
+          <strong>{e.name}</strong> — {e.fest}
+          <p className="text-sm text-gray-600">{e.description}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Dashboard() {
   const { user } = useAuth();
   const canChangeTheme = user?.permissions?.includes('manage_all');
+  const [section, setSection] = useState('events');
+
+  const navItems = [
+    { key: 'events', label: 'Events', show: true },
+    { key: 'bookings', label: 'Bookings', show: true },
+    { key: 'theme', label: 'Theme Settings', show: canChangeTheme },
+  ];
 
   return (
-    <div>
-      <h1>Dashboard</h1>
-      {canChangeTheme && <ThemeSwitcher />}
-      <BookingList/>
+    <div className="flex min-h-screen">
+      <aside className="w-56 bg-gray-800 text-white flex flex-col p-4 gap-2">
+        <h2 className="font-bold text-lg mb-4">{user?.name}</h2>
+        {navItems.filter((n) => n.show).map((n) => (
+          <button
+            key={n.key}
+            onClick={() => setSection(n.key)}
+            className={`text-left px-3 py-2 rounded ${section === n.key ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
+          >
+            {n.label}
+          </button>
+        ))}
+      </aside>
+      <main className="flex-1 p-6">
+        {section === 'events' && <EventsList />}
+        {section === 'bookings' && <BookingList />}
+        {section === 'theme' && <ThemeSwitcher />}
+      </main>
     </div>
   );
 }
