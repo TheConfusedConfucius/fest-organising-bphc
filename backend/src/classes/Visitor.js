@@ -22,7 +22,7 @@ class Visitor extends Person {
     this.accommodation = { building, roomNumber };
   }
 
-  getQRPayload() {
+  getQRGate() {
     // this is what actually gets encoded into the QR — tier decides what a gate scanner sees
     return {
       visitorId: this.id,

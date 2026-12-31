@@ -111,4 +111,16 @@ router.get('/wallet', requireAuth, async (req, res) => {
   res.json(result.rows[0] || { user_id: req.user.id, balance: 0 });
 });
 
+router.get('/coupons/mine', requireAuth, async (req, res) => {
+  const result = await pool.query(
+    `SELECT c.id, c.denomination, c.status
+     FROM coupons c
+     JOIN coupon_purchases cp ON cp.id = c.coupon_purchase_id
+     WHERE cp.person_id = $1
+     ORDER BY c.denomination DESC`,
+    [req.user.id]
+  );
+  res.json(result.rows);
+});
+
 module.exports = router;

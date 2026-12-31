@@ -4,68 +4,87 @@ import { API_URL } from './config';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/AuthContext';
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
-
+import { QRCodeSVG } from 'qrcode.react';
+import { useTheme } from './context/ThemeContext';
 import ThemeSwitcher from './ThemeSwitcher';
 
 
 function Login() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
   async function handleSubmit(e) {
-  e.preventDefault();
-  try {
-    const res = await fetch(`${API_URL}/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      alert(data.error || 'Login failed');
-      return;
+    e.preventDefault();
+    try {
+      const res = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || 'Login failed'); return; }
+      login(data.token, data.user);
+      navigate('/dashboard');
+    } catch (err) {
+      alert('Could not reach server');
     }
-
-    login(data.token, data.user);
-    navigate('/dashboard');
-  } catch (err) {
-    console.error('Network error:', err);
-    alert('Could not reach server');
   }
-}
 
   return (
-   <div className="min-h-screen flex items-center justify-center bg-gray-100">
-    <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-80 flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-gray-800 text-center">Login</h1>
-      <input
-        type="email"
-        placeholder="Email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        required
-        className="border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-      />
-	<input
-        type="password"
-        placeholder="Password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required
-        className="border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-      />
-      <button
-        type="submit"
-        className="bg-blue-500 text-white font-semibold rounded px-3 py-2 hover:bg-blue-600 transition-colors"
+    <div className="min-h-screen flex" style={{ backgroundColor: '#1B1035' }}>
+      <div
+        className="hidden md:flex md:w-3/5 flex-col justify-center px-16 relative overflow-hidden"
+        style={{ background: 'radial-gradient(circle at 20% 30%, rgba(255,61,129,0.35), transparent 50%), radial-gradient(circle at 80% 70%, rgba(255,184,0,0.25), transparent 50%)' }}
       >
-        Log In
-      </button>
-    </form>
-  </div>
+        <h1
+          className="text-6xl font-bold text-white leading-tight"
+          style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+        >
+          Many fests, many aspects in each.<br />One platform to unite it all.
+        </h1>
+        <p className="text-lg mt-6 max-w-md" style={{ color: '#C9BEDE' }}>
+          Bookings, wallets, guest passes and admin oversight for every club and crew running BPHC's fests, in one place. This is a prototype for DADU Inductions by f20250106.
+        </p>
+      </div>
+
+      <div className="flex-1 flex items-center justify-center p-8">
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-sm flex flex-col gap-4 bg-white/95 backdrop-blur-sm rounded-xl p-8 shadow-2xl"
+        >
+          <h2 className="text-2xl font-bold text-gray-800" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+            Sign in
+          </h2>
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2"
+            style={{ '--tw-ring-color': '#FF3D81' }}
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2"
+            style={{ '--tw-ring-color': '#FF3D81' }}
+          />
+          <button
+            type="submit"
+            className="text-white font-semibold rounded px-3 py-2 transition-colors"
+            style={{ backgroundColor: '#FF3D81' }}
+          >
+            Sign in
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -211,7 +230,10 @@ function EventsByClub() {
           <h3 className="font-bold text-lg">{club}</h3>
           <ul className="flex flex-col gap-1">
             {clubEvents.map((e) => (
-              <li key={e.id} className="border rounded p-2">{e.name} — {e.fest}</li>
+              <li key={e.id} className="border rounded p-2">
+                <strong>{e.name}</strong> — {e.fest}
+                <p className="text-sm text-gray-600">{new Date(e.start_time).toLocaleString()} – {new Date(e.end_time).toLocaleString()}</p>
+              </li>
             ))}
           </ul>
         </div>
@@ -223,31 +245,41 @@ function EventsByClub() {
 function WalletPanel() {
   const { token } = useAuth();
   const [balance, setBalance] = useState(0);
+  const [transactions, setTransactions] = useState([]);
   const [topupAmount, setTopupAmount] = useState('');
+  const [paymentStep, setPaymentStep] = useState('idle'); // idle | confirming | processing
   const [denomination, setDenomination] = useState('');
   const [quantity, setQuantity] = useState('');
   const [lastPurchase, setLastPurchase] = useState(null);
   const [collectedCoupons, setCollectedCoupons] = useState(null);
+  const [myCoupons, setMyCoupons] = useState([]);
 
-  async function refreshBalance() {
-    const res = await fetch(`${API_URL}/wallet`, { headers: { Authorization: `Bearer ${token}` } });
-    const data = await res.json();
-    setBalance(data.balance ?? 0);
+  async function refreshAll() {
+    const [balRes, txRes, couponsRes] = await Promise.all([
+      fetch(`${API_URL}/wallet`, { headers: { Authorization: `Bearer ${token}` } }),
+      fetch(`${API_URL}/wallet/transactions`, { headers: { Authorization: `Bearer ${token}` } }),
+      fetch(`${API_URL}/coupons/mine`, { headers: { Authorization: `Bearer ${token}` } }),
+    ]);
+    setBalance((await balRes.json()).balance ?? 0);
+    setTransactions(await txRes.json());
+    setMyCoupons(await couponsRes.json());
   }
 
-  useEffect(() => { refreshBalance(); }, [token]);
+  useEffect(() => { refreshAll(); }, [token]);
 
-  async function handleTopup(e) {
-    e.preventDefault();
+  async function confirmPayment() {
+    setPaymentStep('processing');
+    await new Promise((r) => setTimeout(r, 1200));
     const res = await fetch(`${API_URL}/wallet/topup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ amount: Number(topupAmount) }),
     });
     const data = await res.json();
-    if (!res.ok) { alert(data.error); return; }
-    setBalance(data.balance);
+    if (!res.ok) { alert(data.error); setPaymentStep('idle'); return; }
     setTopupAmount('');
+    setPaymentStep('idle');
+    refreshAll();
   }
 
   async function handlePurchase(e) {
@@ -261,7 +293,7 @@ function WalletPanel() {
     if (!res.ok) { alert(data.error); return; }
     setLastPurchase(data);
     setCollectedCoupons(null);
-    refreshBalance();
+    refreshAll();
   }
 
   async function handleCollect() {
@@ -272,17 +304,35 @@ function WalletPanel() {
     const data = await res.json();
     if (!res.ok) { alert(data.error); return; }
     setCollectedCoupons(data.coupons);
+    refreshAll();
   }
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h3 className="font-bold text-lg">Fest Card Balance: ₹{balance}</h3>
-        <form onSubmit={handleTopup} className="flex gap-2 mt-2">
-          <input type="number" placeholder="Amount" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} className="border p-2 rounded w-32" />
-          <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Top Up</button>
-        </form>
+
+        {paymentStep === 'idle' && (
+          <form onSubmit={(e) => { e.preventDefault(); setPaymentStep('confirming'); }} className="flex gap-2 mt-2">
+            <input type="number" placeholder="Amount" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} required className="border p-2 rounded w-32" />
+            <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Top Up</button>
+          </form>
+        )}
+
+        {paymentStep === 'confirming' && (
+          <div className="border rounded p-4 mt-2 bg-gray-50">
+            <p className="font-semibold mb-2">Mock Payment Gateway</p>
+            <p className="text-sm text-gray-600 mb-3">Simulated checkout — no real card or bank is contacted. Amount: ₹{topupAmount}</p>
+            <div className="flex gap-2">
+              <button onClick={confirmPayment} className="bg-green-500 text-white px-3 py-2 rounded">Confirm Payment</button>
+              <button onClick={() => setPaymentStep('idle')} className="bg-gray-300 px-3 py-2 rounded">Cancel</button>
+            </div>
+          </div>
+        )}
+
+        {paymentStep === 'processing' && <p className="mt-2 text-gray-500">Processing payment...</p>}
       </div>
+
       <div>
         <h3 className="font-bold text-lg">Buy Coupons</h3>
         <form onSubmit={handlePurchase} className="flex gap-2 mt-2">
@@ -291,15 +341,20 @@ function WalletPanel() {
           <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Purchase</button>
         </form>
       </div>
+
       {lastPurchase && !collectedCoupons && (
-        <div className="border rounded p-3">
-          <p>Purchase pending collection.</p>
-          <button onClick={handleCollect} className="bg-green-500 text-white px-3 py-2 rounded mt-2">Collect at counter</button>
+        <div className="border rounded p-3 flex flex-col items-center gap-2">
+          <p>Show this QR at the coupon collection counter:</p>
+          <div className="bg-white p-3 rounded">
+            <QRCodeSVG value={JSON.stringify({ transactionId: lastPurchase.id, items: lastPurchase.items })} size={150} />
+          </div>
+          <button onClick={handleCollect} className="bg-green-500 text-white px-3 py-2 rounded mt-2">Simulate: Staff scans QR (Collect)</button>
         </div>
       )}
+
       {collectedCoupons && (
         <div className="border rounded p-3">
-          <p className="font-bold">Your Coupons:</p>
+          <p className="font-bold">Just Collected:</p>
           <ul className="flex flex-col gap-1 mt-1">
             {collectedCoupons.map((c) => (
               <li key={c.id} className="font-mono text-sm bg-gray-100 p-2 rounded">₹{c.denomination} — {c.id}</li>
@@ -307,6 +362,40 @@ function WalletPanel() {
           </ul>
         </div>
       )}
+
+      <div>
+        <h3 className="font-bold text-lg">My Coupons</h3>
+        {myCoupons.length === 0 ? (
+          <p className="text-gray-500">No coupons yet</p>
+        ) : (
+          <ul className="flex flex-col gap-1 mt-1">
+            {myCoupons.map((c) => (
+              <li key={c.id} className="text-sm border rounded p-2 flex justify-between items-center">
+                <span className="font-mono">₹{c.denomination}</span>
+                <span className={`px-2 py-0.5 rounded text-xs ${c.status === 'redeemed' ? 'bg-gray-200 text-gray-600' : 'bg-green-100 text-green-700'}`}>
+                  {c.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <h3 className="font-bold text-lg">Transaction History</h3>
+        {transactions.length === 0 ? (
+          <p className="text-gray-500">No transactions yet</p>
+        ) : (
+          <ul className="flex flex-col gap-1 mt-1">
+            {transactions.map((t) => (
+              <li key={t.id} className="text-sm border rounded p-2 flex justify-between">
+                <span>{t.type === 'topup' ? 'Top-up' : t.type}</span>
+                <span>₹{t.amount} — {new Date(t.created_at).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -373,6 +462,190 @@ function AdminStats() {
   );
 }
 
+function ProfilePanel() {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/profile`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then(setProfile);
+  }, [token]);
+
+  function handleLogout() {
+    logout();
+    navigate('/');
+  }
+
+  if (!profile) return <p>Loading...</p>;
+
+  return (
+    <div className="flex flex-col gap-3 max-w-sm">
+      <h3 className="font-bold text-lg">My Profile</h3>
+      <p><strong>Name:</strong> {profile.name}</p>
+      <p><strong>Role:</strong> {profile.role}</p>
+      {profile.studentId && <p><strong>Student ID:</strong> {profile.studentId}</p>}
+      {profile.role === 'visitor' && (
+        <>
+          <p><strong>Visitor ID:</strong> {profile.visitorId}</p>
+          <p><strong>Tier:</strong> {profile.tier}</p>
+          <p><strong>Accommodation:</strong> {profile.accommodation ? `${profile.accommodation.building}, Room ${profile.accommodation.roomNumber}` : 'Not assigned'}</p>
+          <div className="bg-white p-3 rounded inline-block">
+            <QRCodeSVG value={JSON.stringify(profile.gateQR)} size={150} />
+          </div>
+          <p className="text-sm text-gray-500">Show this at the gate</p>
+        </>
+      )}
+      {profile.role === 'sponsor' && (
+        <>
+          <p><strong>Company:</strong> {profile.company}</p>
+          <p><strong>Contribution:</strong> ₹{profile.contribution}</p>
+          <p><strong>Point of Contact:</strong> {profile.pointOfContact ? `${profile.pointOfContact.name} (${profile.pointOfContact.email})` : 'Not assigned'}</p>
+        </>
+      )}
+      <button onClick={handleLogout} className="bg-red-500 text-white px-3 py-2 rounded w-fit">Log Out</button>
+    </div>
+  );
+}
+
+function GuardCheckin() {
+  const { token } = useAuth();
+  const [personId, setPersonId] = useState('');
+  const [result, setResult] = useState(null);
+
+  async function handleCheckin(e) {
+    e.preventDefault();
+    const res = await fetch(`${API_URL}/checkins`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ personId }),
+    });
+    const data = await res.json();
+    setResult({ ok: res.ok, data });
+  }
+
+  return (
+    <div>
+      <h3 className="font-bold text-lg">Check In a Guest</h3>
+      <form onSubmit={handleCheckin} className="flex gap-2 mt-2">
+        <input type="text" placeholder="Scanned Visitor/Guest ID" value={personId} onChange={(e) => setPersonId(e.target.value)} className="border p-2 rounded flex-1" />
+        <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Check In</button>
+      </form>
+      {result && (
+        <p className={`mt-2 ${result.ok ? 'text-green-600' : 'text-red-600'}`}>
+          {result.ok ? 'Checked in successfully' : result.data.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* 
+Writing this comment so that I can see where Dashboard is.
+Dashboard, panel, profile, mainframe, main, window.
+I cannot even believe I made this big of a file and application.
+*/
+
+function Home() {
+  const { user } = useAuth();
+  const { theme } = useTheme();
+
+  return (
+    <div>
+      <h2 className="text-2xl font-bold">Welcome, {user?.name}</h2>
+      <p className="text-gray-600 mt-1">
+        You're signed in as {user?.role}{theme?.festName ? ` — browsing ${theme.festName}` : ''}.
+      </p>
+      <p className="text-gray-500 mt-4">Use the sidebar to check events, manage bookings, or view your Fest Card.</p>
+    </div>
+  );
+}
+
+function HelpDesk() {
+  return (
+    <div>
+      <h3 className="font-bold text-lg">Helpdesk</h3>
+      <p className="text-gray-600 mt-2">Having trouble with bookings, payments, or your pass? Reach out:</p>
+      <ul className="mt-3 flex flex-col gap-1">
+        <li><strong>Email:</strong> festhelp@fest.com</li>
+        <li><strong>Phone:</strong> +91 number-here, No real number for prototype</li>
+        <li><strong>In person:</strong> Helpdesk desk, C Block Room C-401</li>
+      </ul>
+    </div>
+  );
+}
+
+function FeedbackForm() {
+  const { token } = useAuth();
+  const [category, setCategory] = useState('bug');
+  const [message, setMessage] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const res = await fetch(`${API_URL}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ category, message }),
+    });
+    if (res.ok) {
+      setSubmitted(true);
+      setMessage('');
+    }
+  }
+
+  return (
+    <div className="max-w-md">
+      <h3 className="font-bold text-lg">Report a Bug / Give Feedback</h3>
+      {submitted && <p className="text-green-600 mt-2">Thanks — your report was submitted.</p>}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2 mt-2">
+        <select value={category} onChange={(e) => setCategory(e.target.value)} className="border p-2 rounded">
+          <option value="bug">Bug</option>
+          <option value="suggestion">Suggestion</option>
+          <option value="other">Other</option>
+        </select>
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Describe the issue or suggestion"
+          required
+          rows={4}
+          className="border p-2 rounded"
+        />
+        <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Submit</button>
+      </form>
+    </div>
+  );
+}
+
+function FeedbackReview() {
+  const { token } = useAuth();
+  const [reports, setReports] = useState([]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/feedback`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then(setReports);
+  }, [token]);
+
+  if (reports.length === 0) return <p className="text-gray-500">No reports yet</p>;
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {reports.map((r) => (
+        <li key={r.id} className="border rounded p-3">
+          <div className="flex justify-between text-sm text-gray-500">
+            <span>{r.user_name} — {r.category}</span>
+            <span>{new Date(r.created_at).toLocaleString()}</span>
+          </div>
+          <p className="mt-1">{r.message}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -380,17 +653,23 @@ function Dashboard() {
   const [section, setSection] = useState('home');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-
   const canBook = ['admin','fob','vendor','sponsor'].includes(user?.role)
   const canUseWallet = user?.permissions?.includes('use_fest_card');
   const canRedeem = user?.role === 'vendor';
+  const canCheckin = ['admin', 'fob'].includes(user?.role);
+
   const navItems = [
+    { key: 'profile', label: 'My Profile', show: true },
     { key: 'events', label: 'Events', show: true },
     { key: 'bookings', label: 'Bookings', show: canBook },
-    { key: 'theme', label: 'Theme Settings', show: canChangeTheme },
-    { key: 'redeem', label: 'Redeem Coupon', show: canRedeem },
-    { key: 'admin', label: 'Admin Overview', show: user?.role === 'admin' },
     { key: 'wallet', label: 'Wallet', show: canUseWallet },
+    { key: 'redeem', label: 'Redeem Coupon', show: canRedeem },
+    { key: 'checkin', label: 'Guest Check-in', show: canCheckin },
+    { key: 'theme', label: 'Theme Settings', show: canChangeTheme },
+    { key: 'admin', label: 'Admin Overview', show: user?.role === 'admin' },
+    { key: 'help', label: 'Helpdesk', show: true },
+    { key: 'feedback', label: 'Report a Bug', show: true },
+    { key: 'feedbackReview', label: 'Feedback Reports', show: user?.role === 'admin' },
   ];
 
   function handleLogout() {
@@ -436,11 +715,14 @@ function Dashboard() {
 
       <main className="flex-1 flex flex-col">
         <button onClick={() => setSidebarOpen((v) => !v)} className="self-start m-2 px-2 py-1 bg-gray-800 text-white rounded">
-          {sidebarOpen ? '◀' : '▶'}
+          {sidebarOpen ? '◧' : '◨'}
         </button>
         <div className="flex-1 p-6">
-          <div className="bg-white/80 backdrop-blur-sm rounded-lg p-6 shadow-md min-h-[200px]">
-          {section === 'home' && null}
+        <div
+          className="backdrop-blur-sm rounded-lg p-6 shadow-md min-h-[200px]"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--secondary-color) 20%, white 80%)' }}
+        >
+          {section === 'home' && <Home />}
           {section === 'events' && <EventsByClub />}
           {section === 'bookings' && <BookingList />}
           {section === 'theme' && (
@@ -452,7 +734,11 @@ function Dashboard() {
           {section === 'admin' && <AdminStats />}
           {section === 'wallet' && <WalletPanel />}
           {section === 'redeem' && <VendorRedeem />}
-
+          {section === 'profile' && <ProfilePanel />}
+          {section === 'checkin' && <GuardCheckin />}
+          {section === 'help' && <HelpDesk />}
+          {section === 'feedback' && <FeedbackForm />}
+          {section === 'feedbackReview' && <FeedbackReview />}
         </div>
         </div>
       </main>
