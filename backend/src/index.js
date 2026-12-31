@@ -13,9 +13,11 @@ const profileRoutes = require('./routes/profile');
 const checkinRoutes = require('./routes/checkins');
 const feedbackRoutes = require('./routes/feedback');
 const accountRoutes = require('./routes/accounts');
+const { generalLimiter } = require('./middleware/rateLimit');
 //cors() use starts here
 app.use(cors());
 //Add any other app.use here, and not above app.use(cors());
+app.use(generalLimiter);
 app.use(accountRoutes);
 app.use(adminRoutes);
 app.use(eventRoutes);
