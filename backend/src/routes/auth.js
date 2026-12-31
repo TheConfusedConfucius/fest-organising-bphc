@@ -6,6 +6,7 @@ const hydrateUser = require('../classes/hydrate');
 
 const router = express.Router();
 
+//Route for Logging in
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
 
@@ -25,6 +26,13 @@ router.post('/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
+  if (row.account_status === 'pending') {
+    return res.status(403).json({ error: 'Your account is pending admin approval' });
+  }
+  if (row.account_status === 'rejected') {
+    return res.status(403).json({ error: 'Your account request was not approved' });
+  }
+
   const user = hydrateUser(row);
 
   const token = jwt.sign(
@@ -42,6 +50,40 @@ router.post('/login', async (req, res) => {
       permissions: user.getPermissions(),
     },
   });
+});
+
+
+//Route for new user to log in
+
+router.post('/register', async (req, res) => {
+  const { name, email, password, role, tier } = req.body;
+
+  if (!name || !email || !password || !role) {
+    return res.status(400).json({ error: 'Name, email, password, and role are required' });
+  }
+  if (!['student', 'visitor'].includes(role)) {
+    return res.status(400).json({ error: 'Self-registration is only available for Student or Visitor' });
+  }
+  if (role === 'visitor' && !['gold', 'silver', 'bronze'].includes(tier)) {
+    return res.status(400).json({ error: 'Visitors must select a tier' });
+  }
+
+  const hash = await bcrypt.hash(password, 10);
+  const roleProfile = role === 'visitor' ? { tier } : {};
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO users (name, email, password_hash, role, role_profile, account_status)
+       VALUES ($1, $2, $3, $4, $5, 'pending') RETURNING id, name, role`,
+      [name, email, hash, role, roleProfile]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+    throw err;
+  }
 });
 
 module.exports = router;

@@ -3,11 +3,69 @@ import { ThemeProvider } from './context/ThemeContext';
 import { API_URL } from './config';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/AuthContext';
-import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTheme } from './context/ThemeContext';
 import ThemeSwitcher from './ThemeSwitcher';
 
+function SignUp() {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('student');
+  const [tier, setTier] = useState('bronze');
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [submitted, setSubmitted] = useState(false);
+
+  async function handleSubmit(e) {
+  e.preventDefault();
+  const res = await fetch(`${API_URL}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password, role, tier: role === 'visitor' ? tier : undefined }),
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.error); return; }
+  setSubmitted(true);
+  }
+  if (submitted) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <div className="bg-white p-8 rounded-lg shadow-md w-80 text-center">
+        <h2 className="text-xl font-bold mb-2">Request submitted</h2>
+        <p className="text-gray-600">An admin will review your account shortly. Try logging in once approved.</p>
+      </div>
+    </div>
+  );
+}
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-80 flex flex-col gap-4">
+        <h1 className="text-2xl font-bold text-gray-800 text-center">Create Account</h1>
+        <input type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required className="border p-2 rounded" />
+        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required className="border p-2 rounded" />
+        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required className="border p-2 rounded" />
+        <select value={role} onChange={(e) => setRole(e.target.value)} className="border p-2 rounded">
+          <option value="student">Student</option>
+          <option value="visitor">Visitor</option>
+        </select>
+        {role === 'visitor' && (
+          <select value={tier} onChange={(e) => setTier(e.target.value)} className="border p-2 rounded">
+            <option value="bronze">Bronze</option>
+            <option value="silver">Silver</option>
+            <option value="gold">Gold</option>
+          </select>
+        )}
+        <button type="submit" className="bg-blue-500 text-white font-semibold rounded px-3 py-2">Sign Up</button>
+        <p className="text-sm text-center text-gray-500">
+          Already have an account? <Link to="/" className="text-blue-500">Log in</Link>
+        </p>
+      </form>
+    </div>
+  );
+}
 
 function Login() {
   const [email, setEmail] = useState('');
@@ -42,7 +100,7 @@ function Login() {
           className="text-6xl font-bold text-white leading-tight"
           style={{ fontFamily: "'Space Grotesk', sans-serif" }}
         >
-          Many fests, many aspects in each.<br />One platform to unite it all.
+          Fest Organising BPHC<br />(A prototype by Eswar Sai Madhav)
         </h1>
         <p className="text-lg mt-6 max-w-md" style={{ color: '#C9BEDE' }}>
           Bookings, wallets, guest passes and admin oversight for every club and crew running BPHC's fests, in one place. This is a prototype for DADU Inductions by f20250106.
@@ -82,6 +140,9 @@ function Login() {
           >
             Sign in
           </button>
+          <p className="text-sm text-center text-gray-500">
+  New here? <Link to="/signup" className="text-blue-500">Create an account</Link>
+</p>
         </form>
       </div>
     </div>
@@ -646,6 +707,42 @@ function FeedbackReview() {
   );
 }
 
+function PendingAccounts() {
+  const { token } = useAuth();
+  const [pending, setPending] = useState([]);
+
+  async function refresh() {
+    const res = await fetch(`${API_URL}/accounts/pending`, { headers: { Authorization: `Bearer ${token}` } });
+    setPending(await res.json());
+  }
+
+  useEffect(() => { refresh(); }, [token]);
+
+  async function handleDecision(id, decision) {
+    await fetch(`${API_URL}/accounts/${id}/${decision}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    refresh();
+  }
+
+  if (pending.length === 0) return <p className="text-gray-500">No pending requests</p>;
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {pending.map((p) => (
+        <li key={p.id} className="border rounded p-3 flex justify-between items-center">
+          <span>{p.name} — {p.email} ({p.role}{p.role_profile?.tier ? `, ${p.role_profile.tier}` : ''})</span>
+          <div className="flex gap-2">
+            <button onClick={() => handleDecision(p.id, 'approve')} className="bg-green-500 text-white px-2 py-1 rounded">Approve</button>
+            <button onClick={() => handleDecision(p.id, 'reject')} className="bg-red-500 text-white px-2 py-1 rounded">Reject</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -670,6 +767,7 @@ function Dashboard() {
     { key: 'help', label: 'Helpdesk', show: true },
     { key: 'feedback', label: 'Report a Bug', show: true },
     { key: 'feedbackReview', label: 'Feedback Reports', show: user?.role === 'admin' },
+    { key: 'pendingAccounts', label: 'Pending Signups', show: user?.role === 'admin' },
   ];
 
   function handleLogout() {
@@ -736,6 +834,7 @@ function Dashboard() {
           {section === 'redeem' && <VendorRedeem />}
           {section === 'profile' && <ProfilePanel />}
           {section === 'checkin' && <GuardCheckin />}
+          {section === 'pendingAccounts' && <PendingAccounts />}
           {section === 'help' && <HelpDesk />}
           {section === 'feedback' && <FeedbackForm />}
           {section === 'feedbackReview' && <FeedbackReview />}
@@ -753,6 +852,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
+        <Route path="/signup" element={<SignUp />} />
         <Route path="/dashboard" element={<Dashboard />} />
       </Routes>
     </BrowserRouter>

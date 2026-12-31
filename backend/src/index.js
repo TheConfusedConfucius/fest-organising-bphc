@@ -12,11 +12,11 @@ const adminRoutes = require('./routes/admin');
 const profileRoutes = require('./routes/profile');
 const checkinRoutes = require('./routes/checkins');
 const feedbackRoutes = require('./routes/feedback');
-
+const accountRoutes = require('./routes/accounts');
 //cors() use starts here
 app.use(cors());
 //Add any other app.use here, and not above app.use(cors());
-
+app.use(accountRoutes);
 app.use(adminRoutes);
 app.use(eventRoutes);
 app.use(express.json());
