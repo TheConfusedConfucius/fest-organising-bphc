@@ -8,9 +8,13 @@ const bookingRoutes = require('./routes/bookings');
 const walletRoutes = require('./routes/wallet');
 const app = express();
 const eventRoutes = require('./routes/events');
+const adminRoutes = require('./routes/admin');
 
-app.use(eventRoutes);
 app.use(cors());
+
+//Add any other app.use here, and not above app.use(cors());
+app.use(adminRoutes);
+app.use(eventRoutes);
 app.use(express.json());
 app.use(authRoutes);
 app.use(bookableRoutes);

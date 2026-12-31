@@ -184,35 +184,277 @@ function EventsList() {
   );
 }
 
-function Dashboard() {
-  const { user } = useAuth();
-  const canChangeTheme = user?.permissions?.includes('manage_all');
-  const [section, setSection] = useState('events');
+function EventsByClub() {
+  const { token } = useAuth();
+  const [events, setEvents] = useState([]);
 
-  const navItems = [
-    { key: 'events', label: 'Events', show: true },
-    { key: 'bookings', label: 'Bookings', show: true },
-    { key: 'theme', label: 'Theme Settings', show: canChangeTheme },
+  useEffect(() => {
+    fetch(`${API_URL}/events`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then(setEvents);
+  }, [token]);
+
+  if (events.length === 0) return <p className="text-gray-500">No events upcoming</p>;
+
+  const byClub = {};
+  events.forEach((e) => {
+    (e.clubs || []).forEach((club) => {
+      if (!byClub[club]) byClub[club] = [];
+      byClub[club].push(e);
+    });
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      {Object.entries(byClub).map(([club, clubEvents]) => (
+        <div key={club}>
+          <h3 className="font-bold text-lg">{club}</h3>
+          <ul className="flex flex-col gap-1">
+            {clubEvents.map((e) => (
+              <li key={e.id} className="border rounded p-2">{e.name} — {e.fest}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WalletPanel() {
+  const { token } = useAuth();
+  const [balance, setBalance] = useState(0);
+  const [topupAmount, setTopupAmount] = useState('');
+  const [denomination, setDenomination] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [lastPurchase, setLastPurchase] = useState(null);
+  const [collectedCoupons, setCollectedCoupons] = useState(null);
+
+  async function refreshBalance() {
+    const res = await fetch(`${API_URL}/wallet`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    setBalance(data.balance ?? 0);
+  }
+
+  useEffect(() => { refreshBalance(); }, [token]);
+
+  async function handleTopup(e) {
+    e.preventDefault();
+    const res = await fetch(`${API_URL}/wallet/topup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount: Number(topupAmount) }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error); return; }
+    setBalance(data.balance);
+    setTopupAmount('');
+  }
+
+  async function handlePurchase(e) {
+    e.preventDefault();
+    const res = await fetch(`${API_URL}/coupons/purchase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ items: [{ denomination: Number(denomination), quantity: Number(quantity) }] }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error); return; }
+    setLastPurchase(data);
+    setCollectedCoupons(null);
+    refreshBalance();
+  }
+
+  async function handleCollect() {
+    const res = await fetch(`${API_URL}/coupons/purchase/${lastPurchase.id}/collect`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error); return; }
+    setCollectedCoupons(data.coupons);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h3 className="font-bold text-lg">Fest Card Balance: ₹{balance}</h3>
+        <form onSubmit={handleTopup} className="flex gap-2 mt-2">
+          <input type="number" placeholder="Amount" value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} className="border p-2 rounded w-32" />
+          <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Top Up</button>
+        </form>
+      </div>
+      <div>
+        <h3 className="font-bold text-lg">Buy Coupons</h3>
+        <form onSubmit={handlePurchase} className="flex gap-2 mt-2">
+          <input type="number" placeholder="Denomination" value={denomination} onChange={(e) => setDenomination(e.target.value)} className="border p-2 rounded w-32" />
+          <input type="number" placeholder="Quantity" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="border p-2 rounded w-24" />
+          <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Purchase</button>
+        </form>
+      </div>
+      {lastPurchase && !collectedCoupons && (
+        <div className="border rounded p-3">
+          <p>Purchase pending collection.</p>
+          <button onClick={handleCollect} className="bg-green-500 text-white px-3 py-2 rounded mt-2">Collect at counter</button>
+        </div>
+      )}
+      {collectedCoupons && (
+        <div className="border rounded p-3">
+          <p className="font-bold">Your Coupons:</p>
+          <ul className="flex flex-col gap-1 mt-1">
+            {collectedCoupons.map((c) => (
+              <li key={c.id} className="font-mono text-sm bg-gray-100 p-2 rounded">₹{c.denomination} — {c.id}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VendorRedeem() {
+  const { token } = useAuth();
+  const [couponId, setCouponId] = useState('');
+  const [result, setResult] = useState(null);
+
+  async function handleRedeem(e) {
+    e.preventDefault();
+    const res = await fetch(`${API_URL}/coupons/${couponId}/redeem`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    setResult({ ok: res.ok, data });
+  }
+
+  return (
+    <div>
+      <h3 className="font-bold text-lg">Redeem a Coupon</h3>
+      <form onSubmit={handleRedeem} className="flex gap-2 mt-2">
+        <input type="text" placeholder="Coupon ID (scanned)" value={couponId} onChange={(e) => setCouponId(e.target.value)} className="border p-2 rounded flex-1" />
+        <button type="submit" className="bg-blue-500 text-white px-3 py-2 rounded">Redeem</button>
+      </form>
+      {result && (
+        <p className={`mt-2 ${result.ok ? 'text-green-600' : 'text-red-600'}`}>
+          {result.ok ? `Success: ₹${result.data.denomination}` : result.data.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AdminStats() {
+  const { token } = useAuth();
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API_URL}/admin/stats`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then(setStats);
+  }, [token]);
+
+  if (!stats) return <p>Loading...</p>;
+
+  const cards = [
+    { label: 'Pending Approvals', value: stats.pendingBookings },
+    { label: 'Approved Bookings', value: stats.approvedBookings },
+    { label: 'Total Sales', value: `₹${stats.totalSales}` },
+    { label: 'Footfall', value: stats.footfall },
   ];
 
   return (
+    <div className="grid grid-cols-2 gap-4">
+      {cards.map((c) => (
+        <div key={c.label} className="border rounded p-4 text-center">
+          <p className="text-2xl font-bold">{c.value}</p>
+          <p className="text-gray-500">{c.label}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Dashboard() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const canChangeTheme = user?.permissions?.includes('manage_all');
+  const [section, setSection] = useState('home');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const canBook = ['admin','fob','vendor','sponsor'].includes(user?.role)
+  const canUseWallet = user?.permissions?.includes('use_fest_card');
+  const canRedeem = user?.role === 'vendor';
+  const navItems = [
+    { key: 'events', label: 'Events', show: true },
+    { key: 'bookings', label: 'Bookings', show: canBook },
+    { key: 'theme', label: 'Theme Settings', show: canChangeTheme },
+    { key: 'redeem', label: 'Redeem Coupon', show: canRedeem },
+    { key: 'admin', label: 'Admin Overview', show: user?.role === 'admin' },
+    { key: 'wallet', label: 'Wallet', show: canUseWallet },
+  ];
+
+  function handleLogout() {
+    logout();
+    navigate('/');
+  }
+
+  return (
     <div className="flex min-h-screen">
-      <aside className="w-56 bg-gray-800 text-white flex flex-col p-4 gap-2">
-        <h2 className="font-bold text-lg mb-4">{user?.name}</h2>
-        {navItems.filter((n) => n.show).map((n) => (
-          <button
-            key={n.key}
-            onClick={() => setSection(n.key)}
-            className={`text-left px-3 py-2 rounded ${section === n.key ? 'bg-blue-600' : 'hover:bg-gray-700'}`}
-          >
-            {n.label}
-          </button>
-        ))}
-      </aside>
-      <main className="flex-1 p-6">
-        {section === 'events' && <EventsList />}
-        {section === 'bookings' && <BookingList />}
-        {section === 'theme' && <ThemeSwitcher />}
+      {sidebarOpen && (
+        <aside
+          className="w-56 flex flex-col p-4 gap-2 relative"
+          style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--secondary-text-color)' }}
+        >
+          <div className="relative mb-4">
+            <button onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2 font-bold w-full text-left">
+              <span className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center">
+                {user?.name?.[0] ?? '?'}
+              </span>
+              {user?.name}
+            </button>
+            {menuOpen && (
+              <div className="absolute top-full left-0 mt-1 bg-white text-black rounded shadow-md p-2 w-full z-10">
+                <p className="text-sm text-gray-500 px-2">{user?.role}</p>
+                <button onClick={handleLogout} className="w-full text-left px-2 py-1 hover:bg-gray-100 rounded">
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
+
+          {navItems.filter((n) => n.show).map((n) => (
+            <button
+              key={n.key}
+              onClick={() => setSection(n.key)}
+              className={`text-left px-3 py-2 rounded ${section === n.key ? 'bg-black/20' : 'hover:bg-black/10'}`}
+            >
+              {n.label}
+            </button>
+          ))}
+        </aside>
+      )}
+
+      <main className="flex-1 flex flex-col">
+        <button onClick={() => setSidebarOpen((v) => !v)} className="self-start m-2 px-2 py-1 bg-gray-800 text-white rounded">
+          {sidebarOpen ? '◀' : '▶'}
+        </button>
+        <div className="flex-1 p-6">
+          <div className="bg-white/80 backdrop-blur-sm rounded-lg p-6 shadow-md min-h-[200px]">
+          {section === 'home' && null}
+          {section === 'events' && <EventsByClub />}
+          {section === 'bookings' && <BookingList />}
+          {section === 'theme' && (
+            <div className="max-w-sm">
+              <h3 className="font-bold text-lg mb-2">Change Theme</h3>
+              <ThemeSwitcher />
+            </div>
+          )}
+          {section === 'admin' && <AdminStats />}
+          {section === 'wallet' && <WalletPanel />}
+          {section === 'redeem' && <VendorRedeem />}
+
+        </div>
+        </div>
       </main>
     </div>
   );

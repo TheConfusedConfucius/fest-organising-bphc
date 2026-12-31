@@ -10,6 +10,7 @@ router.post('/bookings', requireAuth, async (req, res) => {
   if (!allowedRoles.includes(req.user.role)) {
     return res.status(403).json({ error: 'Your role cannot request bookings' });
   }
+  //Commenting here to ensure booking issue solves
   const { bookableId, startTime, endTime, purpose, headcount, requirements } = req.body;
   const result = await pool.query(
     `INSERT INTO bookings (bookable_id, requester_id, time_range, purpose, headcount, requirements)
